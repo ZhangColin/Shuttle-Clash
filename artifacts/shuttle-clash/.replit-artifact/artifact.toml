@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "羽刃对决 Shuttle Clash"
+version = "1.0.0"
+id = "artifacts/shuttle-clash"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22209
+
+[services.development]
+run = "pnpm --filter @workspace/shuttle-clash run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/shuttle-clash", "run", "build" ]
+publicDir = "artifacts/shuttle-clash/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22209"
+BASE_PATH = "/"

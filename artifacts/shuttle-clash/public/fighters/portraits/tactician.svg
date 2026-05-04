@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="640" viewBox="0 0 512 640" role="img" aria-label="战术大师">
+    <defs>
+      <radialGradient id="bg" cx="52%" cy="30%">
+        <stop offset="0%" stop-color="#fdd2ff" stop-opacity=".72" />
+        <stop offset="52%" stop-color="#b78cff" stop-opacity=".24" />
+        <stop offset="100%" stop-color="#08110e" />
+      </radialGradient>
+      <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="20" stdDeviation="18" flood-color="#000" flood-opacity=".48" />
+      </filter>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feDropShadow dx="0" dy="0" stdDeviation="10" flood-color="#b78cff" flood-opacity=".56" />
+      </filter>
+    </defs>
+    <rect width="512" height="640" rx="42" fill="url(#bg)" />
+    <path d="M64 552 C154 482 342 482 448 552" fill="none" stroke="#b78cff" stroke-width="10" opacity=".26" />
+    <g filter="url(#shadow)">
+      
+      <path d="M138.24 340 C182.448 382 166.56 498 156.96 590 C250 612 330 612 370 590 C388 498 407.44 382 373.76 340 Z" fill="#b78cff" />
+      <path d="M198.96 382 C292 430 334 490 382 546 L368 594 C318 614 260 614 214 592 C218 506 228 438 198.96 382Z" fill="#dfb4ff" opacity=".86" />
+      <path d="M180 370 C136 424 124 492 160 548" fill="none" stroke="#f1bc92" stroke-width="30" stroke-linecap="round" transform="rotate(-6 180 370)" />
+      <path d="M334 358 C406 394 424 470 386 548" fill="none" stroke="#f1bc92" stroke-width="30" stroke-linecap="round" transform="rotate(6 334 358)" />
+      <path d="M376 310 L448 152" stroke="#171d1b" stroke-width="14" stroke-linecap="round" />
+      <ellipse cx="462" cy="124" rx="42" ry="64" fill="none" stroke="#b78cff" stroke-width="12" filter="url(#glow)" transform="rotate(22 462 124)" />
+      <path d="M224 264 C238 322 274 342 320 342 C366 342 402 322 416 264 L398 392 C356 430 284 430 242 392Z" fill="#f1bc92" />
+      <ellipse cx="320" cy="196" rx="72" ry="88" fill="#f1bc92" />
+      <path d="M230 168 C246 84 390 84 410 168 C406 234 380 274 320 276 C260 274 234 234 230 168Z" fill="#2a1510" />
+      <path d="M276 200 L302 194" stroke="#16100e" stroke-width="6" stroke-linecap="round" />
+      <path d="M338 194 L366 200" stroke="#16100e" stroke-width="6" stroke-linecap="round" />
+      <circle cx="292" cy="218" r="5" fill="#17110f" />
+      <circle cx="350" cy="218" r="5" fill="#17110f" />
+      <path d="M306 260 C320 268 340 266 354 256" fill="none" stroke="#7f3b31" stroke-width="5" stroke-linecap="round" />
+      <path d="M254 180 C286 148 354 148 388 180" fill="none" stroke="#b78cff" stroke-width="11" stroke-linecap="round" opacity=".9" />
+      <rect x="208" y="336" width="224" height="46" rx="23" fill="#07100d" opacity=".5" />
+      <text x="320" y="368" text-anchor="middle" font-size="28" font-weight="800" fill="#f4f7ef" font-family="Microsoft YaHei, Arial">战术大师</text>
+    </g>
+  </svg>

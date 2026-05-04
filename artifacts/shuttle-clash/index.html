@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0b1713" />
+    <link rel="icon" href="data:," />
+    <title>羽刃对决 Shuttle Clash</title>
+  </head>
+  <body>
+    <main id="app" class="auth-active" aria-label="羽刃对决" oncontextmenu="return false">
+      <canvas id="game-canvas"></canvas>
+
+      <section id="auth-screen" class="auth-screen" aria-label="账号登录">
+        <div class="auth-cover" aria-hidden="true"></div>
+        <div class="auth-panel">
+          <p class="auth-kicker">SHUTTLE CLASH</p>
+          <h1>羽刃对决</h1>
+          <p class="auth-copy">登录账号后进入比赛，金币、装备、购买记录、生涯进度和对局数据都会同步到云端。</p>
+
+          <form id="auth-form" class="auth-form">
+            <div class="auth-tabs" role="tablist" aria-label="账号入口">
+              <button id="auth-login-tab" class="active" type="button">登录</button>
+              <button id="auth-register-tab" type="button">注册</button>
+            </div>
+
+            <label>
+              <span>邮箱</span>
+              <input id="auth-email" type="email" name="email" autocomplete="email" required />
+            </label>
+            <label>
+              <span>密码</span>
+              <input id="auth-password" type="password" name="password" autocomplete="current-password" minlength="6" required />
+            </label>
+            <label id="auth-nickname-row" class="hidden">
+              <span>昵称</span>
+              <input id="auth-nickname" type="text" name="nickname" maxlength="18" autocomplete="nickname" />
+            </label>
+
+            <button id="auth-submit" class="auth-submit" type="submit">登录并进入游戏</button>
+            <button id="auth-offline" class="auth-offline hidden" type="button">本机试玩</button>
+            <p id="auth-status" class="auth-status">正在检查云端账号状态...</p>
+          </form>
+        </div>
+      </section>
+
+      <section class="scorebar" aria-label="比分">
+        <div class="player-chip home">
+          <span id="home-name">全能新星</span>
+          <strong id="home-score">0</strong>
+        </div>
+        <div class="match-meta">
+          <span id="game-score">0-0 局</span>
+          <span id="serve-side">右区发球</span>
+        </div>
+        <div class="player-chip away">
+          <strong id="away-score">0</strong>
+          <span id="away-name">校队 AI</span>
+        </div>
+      </section>
+
+      <button id="menu-toggle" class="menu-toggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="main-menu">☰</button>
+
+      <nav id="main-menu" class="mode-dock" aria-label="主菜单">
+        <button id="start-match" class="primary-action" type="button">开赛</button>
+        <button data-panel="ranked" type="button">排位</button>
+        <button data-panel="career" type="button">生涯</button>
+        <button data-panel="activities" type="button">活动</button>
+        <button data-panel="tutorial" type="button">教学</button>
+        <button data-panel="roster" type="button">角色</button>
+        <button data-panel="gear" type="button">装备</button>
+        <button data-panel="tasks" type="button">任务</button>
+        <button data-panel="shop" type="button">商城</button>
+        <button data-panel="coach" type="button">教练</button>
+        <button data-panel="analytics" type="button">数据</button>
+        <button data-panel="rules" type="button">规则</button>
+        <button data-panel="account" type="button">账号</button>
+      </nav>
+
+      <aside id="drawer" class="drawer" aria-live="polite">
+        <header>
+          <h2 id="drawer-title">角色</h2>
+          <button id="drawer-close" type="button" aria-label="关闭">×</button>
+        </header>
+        <div id="drawer-body"></div>
+      </aside>
+
+      <section class="hud-left" aria-label="移动">
+        <div id="stick" class="stick">
+          <div id="stick-knob"></div>
+        </div>
+      </section>
+
+      <section class="hud-right" aria-label="击球">
+        <button data-shot="clear" data-shot-alt="lift" class="shot-button" type="button" title="高远/挑球" aria-label="高远/挑球"><i>↗</i><span>高</span></button>
+        <button data-shot="smash" class="shot-button danger" type="button" title="扣杀" aria-label="扣杀"><i>↓</i><span>杀</span></button>
+        <button data-shot="drop" data-shot-alt="net" class="shot-button" type="button" title="吊球/网前" aria-label="吊球/网前"><i>⌄</i><span>控</span></button>
+        <button data-shot="drive" class="shot-button" type="button" title="平抽" aria-label="平抽"><i>→</i><span>抽</span></button>
+      </section>
+
+      <section id="tutorial-guide" class="tutorial-guide hidden" aria-live="polite">
+        <strong id="tutorial-title">基础教学</strong>
+        <span id="tutorial-copy">拖动左下摇杆移动。</span>
+        <b id="tutorial-progress">1/3</b>
+      </section>
+
+      <section class="status-strip" aria-label="状态">
+        <div class="meter">
+          <span>体力</span>
+          <i><b id="home-stamina"></b></i>
+        </div>
+        <div class="timing" id="timing-grade">READY</div>
+        <div class="meter away-meter">
+          <span>AI</span>
+          <i><b id="away-stamina"></b></i>
+        </div>
+      </section>
+
+      <section id="toast" class="toast" aria-live="assertive"></section>
+
+      <section id="settlement" class="settlement hidden" aria-live="polite">
+        <div>
+          <h2 id="settlement-title">比赛结束</h2>
+          <p id="settlement-score"></p>
+          <dl id="settlement-stats"></dl>
+          <button id="next-match" type="button">再来一局</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
