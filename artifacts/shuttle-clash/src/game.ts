@@ -258,7 +258,7 @@ export class ShuttleClashGame {
   onSound?: (cue: SoundCue) => void;
 
   private readonly canvas: HTMLCanvasElement;
-  private readonly renderer: THREE.WebGLRenderer;
+  private readonly renderer: THREE.WebGLRenderer | null;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 120);
   private readonly clock = new THREE.Clock();
@@ -344,12 +344,18 @@ export class ShuttleClashGame {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    let renderer: THREE.WebGLRenderer | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: false });
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    } catch {
+      console.warn("WebGL not available — 3D rendering disabled.");
+    }
+    this.renderer = renderer;
     this.scene.background = new THREE.Color(0x07100d);
     this.scene.fog = new THREE.Fog(0x07100d, 24, 62);
     this.arenaScoreCanvas = document.createElement("canvas");
@@ -524,14 +530,14 @@ export class ShuttleClashGame {
     window.removeEventListener("resize", this.resize);
     for (const texture of this.brandTextureCache.values()) texture.dispose();
     this.arenaScoreTexture.dispose();
-    this.renderer.dispose();
+    this.renderer?.dispose();
   }
 
   private readonly tick = () => {
     const dt = Math.min(0.033, this.clock.getDelta());
     this.trackFrameRate(dt);
     this.update(dt);
-    this.renderer.render(this.scene, this.camera);
+    this.renderer?.render(this.scene, this.camera);
     this.frameId = requestAnimationFrame(this.tick);
   };
 
@@ -541,7 +547,7 @@ export class ShuttleClashGame {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.applyRenderQuality();
-    this.renderer.setSize(width, height, false);
+    this.renderer?.setSize(width, height, false);
   };
 
   private update(dt: number): void {
@@ -1007,7 +1013,7 @@ export class ShuttleClashGame {
     const cap = Math.min(preset.pixelRatioCap, mobileViewport ? 1.35 : preset.pixelRatioCap);
     if (force || Math.abs(cap - this.currentPixelRatioCap) > 0.02) {
       this.currentPixelRatioCap = cap;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+      this.renderer?.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
     }
     if (this.mainShadowLight) {
       this.mainShadowLight.shadow.mapSize.set(preset.shadowMapSize, preset.shadowMapSize);

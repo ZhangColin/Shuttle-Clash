@@ -527,6 +527,7 @@ function bindStick(): void {
 
 function bindKeyboard(): void {
   window.addEventListener("keydown", (event) => {
+    if (!event.key) return;
     pressed.add(event.key.toLowerCase());
     if (event.repeat) return;
 
@@ -553,7 +554,7 @@ function bindKeyboard(): void {
     }
   });
 
-  window.addEventListener("keyup", (event) => pressed.delete(event.key.toLowerCase()));
+  window.addEventListener("keyup", (event) => { if (event.key) pressed.delete(event.key.toLowerCase()); });
   window.setInterval(() => {
     const homeX = (pressed.has("d") ? 1 : 0) - (pressed.has("a") ? 1 : 0);
     const homeY = (pressed.has("s") ? 1 : 0) - (pressed.has("w") ? 1 : 0);
