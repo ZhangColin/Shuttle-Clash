@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*
+!.env.example
+.npm-cache/
+.npm-global/
+*.log
+.dev.pid
+.lan-dev.pid
+preview.out.log
+preview.err.log
+.preview.pid

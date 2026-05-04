@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640" role="img" aria-label="storm-racket">
+    
+    <defs>
+      <radialGradient id="core" cx="35%" cy="2%">
+        <stop offset="0%" stop-color="#ff7f62" stop-opacity="0.6508" />
+        <stop offset="50%" stop-color="#f05f42" stop-opacity="0.2448" />
+        <stop offset="100%" stop-color="#060908" stop-opacity="1" />
+      </radialGradient>
+      <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+        <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#000" flood-opacity="0.46" />
+      </filter>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#f05f42" flood-opacity="0.36" />
+      </filter>
+      <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92" />
+        <stop offset="45%" stop-color="#ff8b6e" stop-opacity="0.82" />
+        <stop offset="100%" stop-color="#101614" stop-opacity="0.9" />
+      </linearGradient>
+    </defs>
+    <rect width="640" height="640" rx="42" fill="url(#core)" />
+    <path d="M48 546 C160 484 242 592 356 516 S510 452 594 506" fill="none" stroke="#f05f42" stroke-width="4" opacity="0.272" />
+    <circle cx="-193" cy="-167" r="0" fill="#ffa588" opacity="0.1992" /><circle cx="-301" cy="-264" r="1" fill="#ffa588" opacity="0.1992" /><circle cx="-115" cy="-312" r="1" fill="#ffa588" opacity="0.1992" /><circle cx="-22" cy="-336" r="1" fill="#ffa588" opacity="0.1992" />
+    <rect x="18" y="18" width="604" height="604" rx="34" fill="none" stroke="#39c7a5" stroke-width="6" opacity="0.7336" />
+  
+    
+    <g filter="url(#soft)" transform="rotate(-22 320 320)">
+      <ellipse cx="266" cy="205" rx="130.5" ry="126" fill="rgba(255,255,255,.035)" stroke="url(#metal)" stroke-width="22" />
+      <ellipse cx="266" cy="205" rx="108.5" ry="102" fill="none" stroke="#f05f42" stroke-width="5" opacity=".78" filter="url(#glow)" />
+      <g stroke="#ffa98c" stroke-width="3" opacity=".84"><line x1="163.5" y1="101" x2="199.5" y2="309" /><line x1="185.5" y1="101" x2="221.5" y2="309" /><line x1="207.5" y1="101" x2="243.5" y2="309" /><line x1="229.5" y1="101" x2="265.5" y2="309" /><line x1="251.5" y1="101" x2="287.5" y2="309" /><line x1="273.5" y1="101" x2="309.5" y2="309" /><line x1="295.5" y1="101" x2="331.5" y2="309" /><line x1="317.5" y1="101" x2="353.5" y2="309" /><line x1="339.5" y1="101" x2="375.5" y2="309" /><line x1="361.5" y1="101" x2="397.5" y2="309" /><line x1="383.5" y1="101" x2="419.5" y2="309" /><line x1="405.5" y1="101" x2="441.5" y2="309" /><line x1="153.5" y1="115" x2="378.5" y2="97" /><line x1="153.5" y1="139" x2="378.5" y2="121" /><line x1="153.5" y1="163" x2="378.5" y2="145" /><line x1="153.5" y1="187" x2="378.5" y2="169" /><line x1="153.5" y1="211" x2="378.5" y2="193" /><line x1="153.5" y1="235" x2="378.5" y2="217" /><line x1="153.5" y1="259" x2="378.5" y2="241" /><line x1="153.5" y1="283" x2="378.5" y2="265" /><line x1="153.5" y1="307" x2="378.5" y2="289" /></g>
+      
+      <path d="M274 323 C292 379 320 425 350 483" stroke="url(#metal)" stroke-width="26" stroke-linecap="round" />
+      <path d="M352 481 L414 619" stroke="#151a18" stroke-width="36" stroke-linecap="round" />
+      <line x1="360" y1="497" x2="387" y2="485" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="369" y1="514" x2="396" y2="502" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="378" y1="531" x2="405" y2="519" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="387" y1="548" x2="414" y2="536" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="396" y1="565" x2="423" y2="553" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="405" y1="582" x2="432" y2="570" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="414" y1="599" x2="441" y2="587" stroke="#ff7d60" stroke-width="4" opacity=".9" /><line x1="423" y1="616" x2="450" y2="604" stroke="#ff7d60" stroke-width="4" opacity=".9" />
+    </g>
+  
+  </svg>
