@@ -1886,8 +1886,8 @@ export class ShuttleClashGame {
     addSphere("skin", new THREE.Vector3(-0.27, 0.86, 0.17), 0.035 * B * armMod, skinMaterial, new THREE.Vector3(0.9, 0.8, 1));
 
     const rArmZ = side === "home" ? -0.1 : 0.1;
-    addSegment("jersey", new THREE.Vector3(0.22 * S, 1.28, tZ * 0.4), new THREE.Vector3(0.35, 1.12, rArmZ), 0.038 * B * armMod, jerseyMaterial);
-    addSegment("sleeve", new THREE.Vector3(0.3, 1.18, side === "home" ? -0.06 : 0.06), new THREE.Vector3(0.36, 1.1, side === "home" ? -0.12 : 0.12), 0.041 * B * armMod, sleeveMaterial);
+    addSegment("jersey", new THREE.Vector3(0.22 * S, 1.28, tZ * 0.4), new THREE.Vector3(0.35 * S, 1.12, rArmZ), 0.038 * B * armMod, jerseyMaterial);
+    addSegment("sleeve", new THREE.Vector3(0.3 * S, 1.18, side === "home" ? -0.06 : 0.06), new THREE.Vector3(0.36 * S, 1.1, side === "home" ? -0.12 : 0.12), 0.041 * B * armMod, sleeveMaterial);
     const elbow = new THREE.Vector3(0.38, 1.04, side === "home" ? -0.16 : 0.16);
     const hand  = new THREE.Vector3(0.43, 0.96, side === "home" ? -0.26 : 0.26);
     addSegment("skin", new THREE.Vector3(0.35, 1.12, rArmZ), elbow, 0.031 * B * armMod, skinMaterial);
