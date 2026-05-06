@@ -204,7 +204,7 @@ function actorAppearance(fighter: Fighter, gear: GearItem[], overrideColor?: num
     hair: visual.hair,
     headband: visual.headband ?? jerseyBase,
     sleeve: visual.sleeve ?? jerseyBase,
-    scale: new THREE.Vector3(1, visual.height, 1),
+    scale: new THREE.Vector3(visual.shoulder, visual.height, visual.build),
     hairStyle: visual.hairStyle,
     racketLevel: gearLevel(bySlot.racket),
     shoesLevel: gearLevel(bySlot.shoes),
@@ -1637,33 +1637,26 @@ export class ShuttleClashGame {
       return sphere;
     };
 
-    // Per-character proportion factors — baked into geometry, not group scale
-    const B = visual.build;     // bulk / thickness scale (0.88–1.16)
-    const S = visual.shoulder;  // shoulder / lateral width scale (0.88–1.20)
+    // Gender modifier — group scale (S, H, B) handles proportional differentiation;
+    // fem flag drives local shape adjustments (chest/hip silhouette, head shape)
     const fem = visual.gender === "女";
+    const chestMod = fem ? 0.84 : 1.0;
+    const hipMod   = fem ? 1.10 : 1.0;
+    const armMod   = fem ? 0.90 : 1.0;
 
-    // Gender-specific shape modifiers
-    const chestW = fem ? 0.84 : 1.0;   // narrower chest for female
-    const waistN = fem ? 0.86 : 1.0;   // more waist taper for female
-    const hipW   = fem ? 1.14 : 1.0;   // slightly wider hips for female
-    const armMul = fem ? 0.86 : 1.0;   // slimmer arms for female
-    const legMul = fem ? 0.92 : 1.0;   // slimmer legs for female
-
-    // ── TORSO ────────────────────────────────────────────────────────────────
-    // Top radius (shoulder line) and bottom radius (waist) scale independently
-    const torsoTopR    = 0.182 * B;
-    const torsoBottomR = 0.132 * B * waistN;
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(torsoTopR, torsoBottomR, 0.62, 18), jerseyMaterial);
+    // ── TORSO ──────────────────────────────────────────────────────────────
+    // group.scale.x = S widens torso; group.scale.z = B deepens it automatically
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.135, 0.62, 18), jerseyMaterial);
     torso.name = "jersey";
     torso.position.y = 1.08;
-    torso.scale.set(S * chestW * 1.12, 1, B * 0.72 * (fem ? 0.86 : 1));
+    torso.scale.set(1.12 * chestMod, 1, 0.72 * (fem ? 0.86 : 1));
     torso.castShadow = true;
     group.add(torso);
 
     const chest = new THREE.Mesh(new THREE.SphereGeometry(0.18, 22, 12), jerseyMaterial);
     chest.name = "jersey";
     chest.position.y = 1.34;
-    chest.scale.set(S * chestW * 1.2, 0.42, B * 0.7 * (fem ? 0.86 : 1));
+    chest.scale.set(1.2 * chestMod, 0.42, 0.7 * (fem ? 0.86 : 1));
     chest.castShadow = true;
     group.add(chest);
 
@@ -1671,145 +1664,141 @@ export class ShuttleClashGame {
     collar.name = "jersey-accent";
     collar.position.set(0, 1.38, 0.015);
     collar.rotation.x = Math.PI / 2;
-    collar.scale.set(S * chestW * 1.15, 0.72, 1);
+    collar.scale.set(1.15 * chestMod, 0.72, 1);
     group.add(collar);
 
-    for (const sx of [-1, 1]) {
+    for (const x of [-0.09, 0.09]) {
       const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.5, 0.012), jerseyAccentMaterial);
       stripe.name = "jersey-accent";
-      stripe.position.set(sx * 0.09 * S * chestW, 1.1, 0.125 * B * (fem ? 0.86 : 1));
+      stripe.position.set(x, 1.1, 0.125);
       stripe.castShadow = true;
       group.add(stripe);
     }
 
     const diagonalPanel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.58, 0.014), jerseyAccentMaterial);
     diagonalPanel.name = "jersey-panel";
-    diagonalPanel.position.set(0.08 * S, 1.08, 0.13 * B * (fem ? 0.86 : 1));
+    diagonalPanel.position.set(0.08, 1.08, 0.13);
     diagonalPanel.rotation.z = -0.45;
     diagonalPanel.castShadow = true;
     group.add(diagonalPanel);
 
     const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.54, 0.014), jerseyAccentMaterial);
     sidePanel.name = "jersey-trim";
-    sidePanel.position.set(-0.16 * S * chestW, 1.08, 0.105 * B * (fem ? 0.86 : 1));
+    sidePanel.position.set(-0.16, 1.08, 0.105);
     sidePanel.castShadow = true;
     group.add(sidePanel);
 
     const badge = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), jerseyAccentMaterial);
     badge.name = "jersey-badge";
-    badge.position.set(0.12 * S, 1.28, 0.134 * B * (fem ? 0.86 : 1));
+    badge.position.set(0.12, 1.28, 0.134);
     group.add(badge);
 
-    // ── HIPS / SHORTS ────────────────────────────────────────────────────────
-    const hipTopR    = 0.17 * B * hipW;
-    const hipBottomR = 0.155 * B * hipW;
-    const hips = new THREE.Mesh(new THREE.CylinderGeometry(hipTopR, hipBottomR, 0.2, 18), shortsMaterial);
+    // ── HIPS / SHORTS ───────────────────────────────────────────────────────
+    // group.scale x/z broaden hips with S and B; hipMod gives female a wider hip silhouette
+    const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.2, 18), shortsMaterial);
     hips.name = "shorts";
     hips.position.y = 0.78;
-    hips.scale.set(S * hipW * 1.28, 1, B * hipW * 0.72);
+    hips.scale.set(1.28 * hipMod, 1, 0.72 * hipMod);
     hips.castShadow = true;
     group.add(hips);
 
-    // ── NECK ─────────────────────────────────────────────────────────────────
-    const neckR = 0.052 * B * (fem ? 0.9 : 1.0);
-    addSegment("skin", new THREE.Vector3(0, 1.36, 0), new THREE.Vector3(0, 1.45, 0), neckR, skinMaterial);
+    // ── NECK ────────────────────────────────────────────────────────────────
+    addSegment("skin", new THREE.Vector3(0, 1.36, 0), new THREE.Vector3(0, 1.45, 0), fem ? 0.050 : 0.058, skinMaterial);
 
-    // ── HEAD ─────────────────────────────────────────────────────────────────
-    // Wider jaw for heavy male builds; softer, slightly taller for female
-    const headScaleX = fem ? 0.86 : Math.min(0.96, 0.9 + (B - 1.0) * 0.18);
-    const headScaleY = fem ? 1.14 : 1.12;
-    const headScaleZ = fem ? 0.84 : Math.min(0.9, 0.82 + (B - 1.0) * 0.08);
+    // ── HEAD ────────────────────────────────────────────────────────────────
+    // Female: softer oval (narrower x, taller y, less deep z)
+    // Male: slightly squarer; group scale S/B further widen heavier builds
+    const headSX = fem ? 0.86 : 0.9;
+    const headSY = fem ? 1.16 : 1.12;
+    const headSZ = fem ? 0.84 : 0.82;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 28, 22), skinMaterial);
     head.name = "skin";
     head.position.y = 1.6;
-    head.scale.set(headScaleX, headScaleY, headScaleZ);
+    head.scale.set(headSX, headSY, headSZ);
     head.castShadow = true;
     group.add(head);
 
-    // Extra jaw mass for very heavy builds (storm, wall)
-    if (!fem && B >= 1.1) {
+    // Heavy male builds (storm b=1.12, wall b=1.16) get an extra jaw mass;
+    // b is applied by group.scale.z so the jaw appears wider on those characters
+    if (!fem && visual.build >= 1.1) {
       const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 10), skinMaterial);
       jaw.name = "skin";
       jaw.position.set(0, 1.50, 0.04);
-      jaw.scale.set((B - 1.0) * 1.5, 0.36, 0.88);
+      jaw.scale.set(0.22, 0.36, 0.86);
       jaw.castShadow = true;
       group.add(jaw);
     }
 
-    // ── EARS ─────────────────────────────────────────────────────────────────
-    const earW = fem ? 0.34 : 0.38;
+    // ── EARS ────────────────────────────────────────────────────────────────
     for (const sx of [-1, 1]) {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), skinMaterial);
       ear.name = "skin";
-      ear.position.set(sx * 0.143 * headScaleX, 1.585, -0.008);
-      ear.scale.set(earW, 0.72, 0.5);
+      ear.position.set(sx * 0.143 * headSX, 1.585, -0.008);
+      ear.scale.set(fem ? 0.34 : 0.38, 0.72, 0.50);
       ear.castShadow = true;
       group.add(ear);
     }
 
-    // ── BASE HAIR CAP (always visible) ────────────────────────────────────────
-    // For undercut/short it is the primary hair shape; for others it sits under style meshes
-    const hairCapY = fem ? 0.52 : 0.50;
+    // ── BASE HAIR CAP (always visible) ──────────────────────────────────────
+    // Undercut gets a thinner cap (shaved-side look); others get a standard cap
+    const hairCapY = visual.hairStyle === "undercut" ? 0.42 : 0.50;
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 12), hairMaterial);
     hair.name = "hair";
     hair.position.set(0, 1.69, -0.002);
-    hair.scale.set(0.99 * headScaleX, hairCapY, 0.93 * headScaleZ);
+    hair.scale.set(0.98, hairCapY, 0.90);
     hair.castShadow = true;
     group.add(hair);
 
-    // ── HEADBAND ─────────────────────────────────────────────────────────────
-    const headband = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.009, 8, 24), headbandMaterial);
+    // ── HEADBAND ────────────────────────────────────────────────────────────
+    const headband = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.008, 8, 24), headbandMaterial);
     headband.name = "headband";
     headband.position.set(0, 1.625, 0.012);
     headband.rotation.x = Math.PI / 2;
-    headband.scale.set(headScaleX * 1.02, 0.74, headScaleZ * 1.08);
+    headband.scale.set(1, 0.74, 0.9);
     group.add(headband);
 
-    // ── HAIR STYLES ───────────────────────────────────────────────────────────
+    // ── HAIR STYLES (conditional on visual.hairStyle; all use name "hair") ──
 
-    // SHORT — snug cap + small front fringe lift
-    {
+    // SHORT: front fringe lift + side texture bumps
+    if (visual.hairStyle === "short") {
       const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 10), hairMaterial);
-      fringe.name = "hair-short";
+      fringe.name = "hair";
       fringe.position.set(0, 1.655, 0.075);
-      fringe.scale.set(0.66 * headScaleX, 0.30, 0.46);
+      fringe.scale.set(0.66, 0.30, 0.46);
       fringe.castShadow = true;
       group.add(fringe);
-      // slight side texture bumps
       for (const sx of [-1, 1]) {
         const bump = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), hairMaterial);
-        bump.name = "hair-short";
-        bump.position.set(sx * 0.112 * headScaleX, 1.66, -0.022);
+        bump.name = "hair";
+        bump.position.set(sx * 0.112, 1.66, -0.022);
         bump.scale.set(0.44, 0.34, 0.52);
         group.add(bump);
       }
     }
 
-    // UNDERCUT — prominent raised top block + shaved-side strips
-    {
+    // UNDERCUT: prominent raised top section + shaved-side definition strips
+    if (visual.hairStyle === "undercut") {
       const top = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 12), hairMaterial);
-      top.name = "hair-undercut";
+      top.name = "hair";
       top.position.set(0, 1.735, -0.012);
-      top.scale.set(0.62 * headScaleX, 0.76, 0.72 * headScaleZ);
+      top.scale.set(0.62, 0.78, 0.72);
       top.castShadow = true;
       group.add(top);
-      // Shaved-side strips: a thin sliver at ear level
       for (const sx of [-1, 1]) {
         const strip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 8), hairMaterial);
-        strip.name = "hair-undercut";
-        strip.position.set(sx * 0.126 * headScaleX, 1.598, 0.005);
+        strip.name = "hair";
+        strip.position.set(sx * 0.126, 1.598, 0.005);
         strip.scale.set(0.16, 0.66, 0.48);
         group.add(strip);
       }
     }
 
-    // BOB — flat-bottomed chin-framing side shells + back mass
+    // BOB: flat-bottomed chin-framing shells + back mass
     {
       const bobSide = new THREE.Vector3(0.52, 1.28, 0.74);
       addSphere("hair-bob", new THREE.Vector3(-0.118, 1.518, -0.012), 0.074, hairMaterial, bobSide);
       addSphere("hair-bob", new THREE.Vector3( 0.118, 1.518, -0.012), 0.074, hairMaterial, bobSide);
       addSphere("hair-bob", new THREE.Vector3(0, 1.548, -0.118), 0.072, hairMaterial, new THREE.Vector3(0.96, 0.78, 0.66));
-      // flat bottom edge cap
       const bobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.018, 18, 1, true), hairMaterial);
       bobCap.name = "hair-bob";
       bobCap.position.set(0, 1.476, -0.008);
@@ -1817,7 +1806,7 @@ export class ShuttleClashGame {
       group.add(bobCap);
     }
 
-    // BUN — round bun with a wrap ring
+    // BUN: round sphere + wrap ring
     {
       addSphere("hair-bun", new THREE.Vector3(0, 1.658, -0.152), 0.086, hairMaterial, new THREE.Vector3(1.02, 0.94, 0.94));
       const bunRing = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.009, 8, 18), hairMaterial);
@@ -1827,7 +1816,7 @@ export class ShuttleClashGame {
       group.add(bunRing);
     }
 
-    // PONY — tie ring + two-segment flowing tail
+    // PONY: hair-tie ring + two-segment flowing tail
     {
       const ponyTie = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.007, 8, 16), hairMaterial);
       ponyTie.name = "hair-pony";
@@ -1838,20 +1827,18 @@ export class ShuttleClashGame {
       addSegment("hair-pony", new THREE.Vector3(0, 1.518, -0.248), new THREE.Vector3(0.012, 1.298, -0.284), 0.028, hairMaterial, new THREE.Vector3(0.68, 1, 0.68));
     }
 
-    // BRAIDS — three tapered segments per side
-    {
-      for (const sx of [-1, 1]) {
-        const bx = sx * 0.072;
-        addSegment("hair-braids", new THREE.Vector3(bx, 1.572, -0.068), new THREE.Vector3(bx * 1.18, 1.442, -0.122), 0.026, hairMaterial);
-        addSegment("hair-braids", new THREE.Vector3(bx * 1.18, 1.442, -0.122), new THREE.Vector3(bx * 1.28, 1.298, -0.162), 0.022, hairMaterial);
-        addSegment("hair-braids", new THREE.Vector3(bx * 1.28, 1.298, -0.162), new THREE.Vector3(bx * 1.32, 1.198, -0.182), 0.016, hairMaterial);
-      }
+    // BRAIDS: three tapered capsule segments per side
+    for (const sx of [-1, 1]) {
+      const bx = sx * 0.072;
+      addSegment("hair-braids", new THREE.Vector3(bx, 1.572, -0.068), new THREE.Vector3(bx * 1.18, 1.442, -0.122), 0.026, hairMaterial);
+      addSegment("hair-braids", new THREE.Vector3(bx * 1.18, 1.442, -0.122), new THREE.Vector3(bx * 1.28, 1.298, -0.162), 0.022, hairMaterial);
+      addSegment("hair-braids", new THREE.Vector3(bx * 1.28, 1.298, -0.162), new THREE.Vector3(bx * 1.32, 1.198, -0.182), 0.016, hairMaterial);
     }
 
-    // ── FACE DETAILS ─────────────────────────────────────────────────────────
+    // ── FACE DETAILS ────────────────────────────────────────────────────────
     // Cheekbones
     for (const sx of [-1, 1]) {
-      addSphere("skin", new THREE.Vector3(sx * 0.134 * headScaleX, 1.592, 0.006), 0.026, skinMaterial, new THREE.Vector3(fem ? 0.50 : 0.55, 0.88, fem ? 0.38 : 0.42));
+      addSphere("skin", new THREE.Vector3(sx * 0.134 * headSX, 1.592, 0.006), 0.026, skinMaterial, new THREE.Vector3(fem ? 0.50 : 0.55, 0.88, fem ? 0.38 : 0.42));
     }
     // Eyes
     for (const sx of [-1, 1]) {
@@ -1859,10 +1846,10 @@ export class ShuttleClashGame {
       eye.position.set(sx * 0.055, 1.612, 0.126);
       group.add(eye);
     }
-    // Eyebrows (use hair material so they match hair color)
+    // Eyebrows — skin-colored raised ridges (named "skin" per color contract)
     for (const sx of [-1, 1]) {
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.005, 0.006), hairMaterial);
-      brow.name = "hair";
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.005, 0.006), skinMaterial);
+      brow.name = "skin";
       brow.position.set(sx * 0.055, 1.636, 0.122);
       brow.rotation.z = sx < 0 ? 0.16 : -0.16;
       group.add(brow);
@@ -1874,16 +1861,11 @@ export class ShuttleClashGame {
     mouth.position.set(0, 1.545, 0.132);
     group.add(mouth);
 
-    // ── LEGS ─────────────────────────────────────────────────────────────────
-    const legSpread  = 0.11 * S * hipW;
-    const upperLegR  = 0.067 * B * legMul;
-    const lowerLegR  = 0.045 * B * legMul;
-
-    for (const lx of [-1, 1]) {
-      const x = lx * legSpread;
-      addSegment("shorts", new THREE.Vector3(x, 0.76, 0), new THREE.Vector3(x * 1.06, 0.62, 0.01), upperLegR, shortsMaterial, new THREE.Vector3(1.05, 1, 0.78));
-      addSegment("skin",   new THREE.Vector3(x * 1.06, 0.62, 0.01), new THREE.Vector3(x * 1.08, 0.34, 0.035), lowerLegR, skinMaterial, new THREE.Vector3(0.88, 1, 0.82));
-      addSegment("socks",  new THREE.Vector3(x * 1.08, 0.34, 0.035), new THREE.Vector3(x * 1.04, 0.16, 0.055), 0.039 * B, sockMaterial, new THREE.Vector3(0.82, 1, 0.8));
+    // ── LEGS ────────────────────────────────────────────────────────────────
+    for (const x of [-0.11, 0.11]) {
+      addSegment("shorts", new THREE.Vector3(x, 0.76, 0), new THREE.Vector3(x * 1.06, 0.62, 0.01), 0.067, shortsMaterial, new THREE.Vector3(1.05, 1, 0.78));
+      addSegment("skin",   new THREE.Vector3(x * 1.06, 0.62, 0.01), new THREE.Vector3(x * 1.08, 0.34, 0.035), 0.045, skinMaterial, new THREE.Vector3(0.88, 1, 0.82));
+      addSegment("socks",  new THREE.Vector3(x * 1.08, 0.34, 0.035), new THREE.Vector3(x * 1.04, 0.16, 0.055), 0.039, sockMaterial, new THREE.Vector3(0.82, 1, 0.8));
       const shoe = addSphere("shoes", new THREE.Vector3(x * 1.04, 0.065, 0.105), 0.1, shoeMaterial, new THREE.Vector3(0.86, 0.32, 1.42));
       shoe.rotation.x = 0.08;
       const shoeAccent = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.012, 0.18), shoeMaterial);
@@ -1894,7 +1876,7 @@ export class ShuttleClashGame {
       const shoeFin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 0.2), shoeMaterial);
       shoeFin.name = "shoe-fin";
       shoeFin.position.set(x * 1.12, 0.12, 0.075);
-      shoeFin.rotation.z = lx > 0 ? -0.32 : 0.32;
+      shoeFin.rotation.z = x > 0 ? -0.32 : 0.32;
       shoeFin.castShadow = true;
       group.add(shoeFin);
       const sole = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.018, 0.26), soleMaterial);
@@ -1904,32 +1886,23 @@ export class ShuttleClashGame {
       group.add(sole);
     }
 
-    // ── ARMS ─────────────────────────────────────────────────────────────────
-    const shoulderX  = 0.24 * S;
-    const shoulderR  = 0.07 * B;
-    const armRadius  = 0.038 * B * armMul;
+    // ── ARMS ────────────────────────────────────────────────────────────────
+    // Shoulder spread / arm thickness scale naturally via group.scale S and B;
+    // armMod gives female fighters slightly slimmer arms within that envelope
+    for (const sx of [-1, 1]) addSphere("jersey", new THREE.Vector3(sx * 0.24, 1.3, 0), 0.07 * armMod, jerseyMaterial, new THREE.Vector3(1, 0.72, 0.82));
 
-    // Shoulder cap spheres
-    for (const sx of [-1, 1]) {
-      addSphere("jersey", new THREE.Vector3(sx * shoulderX, 1.3, 0), shoulderR, jerseyMaterial, new THREE.Vector3(1, 0.72, 0.82));
-    }
+    addSegment("jersey", new THREE.Vector3(-0.22, 1.28, 0), new THREE.Vector3(-0.32, 1.06, 0.06), 0.038 * armMod, jerseyMaterial);
+    addSegment("sleeve", new THREE.Vector3(-0.3, 1.13, 0.04), new THREE.Vector3(-0.335, 1.03, 0.075), 0.041 * armMod, sleeveMaterial);
+    addSegment("skin",   new THREE.Vector3(-0.32, 1.06, 0.06), new THREE.Vector3(-0.27, 0.88, 0.16), 0.032 * armMod, skinMaterial);
+    addSphere("skin", new THREE.Vector3(-0.27, 0.86, 0.17), 0.035 * armMod, skinMaterial, new THREE.Vector3(0.9, 0.8, 1));
 
-    // Left arm (non-racket)
-    const lShX = -0.22 * S;
-    addSegment("jersey", new THREE.Vector3(lShX, 1.28, 0), new THREE.Vector3(-0.32 * S, 1.06, 0.06), armRadius, jerseyMaterial);
-    addSegment("sleeve", new THREE.Vector3(-0.3 * S, 1.13, 0.04), new THREE.Vector3(-0.335 * S, 1.03, 0.075), armRadius * 1.08, sleeveMaterial);
-    addSegment("skin",   new THREE.Vector3(-0.32 * S, 1.06, 0.06), new THREE.Vector3(-0.27, 0.88, 0.16), 0.032 * B * armMul, skinMaterial);
-    addSphere("skin", new THREE.Vector3(-0.27, 0.86, 0.17), 0.035 * B * armMul, skinMaterial, new THREE.Vector3(0.9, 0.8, 1));
-
-    // Right arm (racket arm) — elbow/hand fixed for consistent gameplay feel
-    const rShX  = 0.22 * S;
     const rArmZ = side === "home" ? -0.1 : 0.1;
-    addSegment("jersey", new THREE.Vector3(rShX, 1.28, 0), new THREE.Vector3(0.35, 1.12, rArmZ), armRadius, jerseyMaterial);
-    addSegment("sleeve", new THREE.Vector3(0.3, 1.18, side === "home" ? -0.06 : 0.06), new THREE.Vector3(0.36, 1.1, side === "home" ? -0.12 : 0.12), armRadius * 1.08, sleeveMaterial);
+    addSegment("jersey", new THREE.Vector3(0.22, 1.28, 0), new THREE.Vector3(0.35, 1.12, rArmZ), 0.038 * armMod, jerseyMaterial);
+    addSegment("sleeve", new THREE.Vector3(0.3, 1.18, side === "home" ? -0.06 : 0.06), new THREE.Vector3(0.36, 1.1, side === "home" ? -0.12 : 0.12), 0.041 * armMod, sleeveMaterial);
     const elbow = new THREE.Vector3(0.38, 1.04, side === "home" ? -0.16 : 0.16);
     const hand  = new THREE.Vector3(0.43, 0.96, side === "home" ? -0.26 : 0.26);
-    addSegment("skin", new THREE.Vector3(0.35, 1.12, rArmZ), elbow, 0.031 * B * armMul, skinMaterial);
-    addSegment("skin", elbow, hand, 0.029 * B * armMul, skinMaterial);
+    addSegment("skin", new THREE.Vector3(0.35, 1.12, rArmZ), elbow, 0.031 * armMod, skinMaterial);
+    addSegment("skin", elbow, hand, 0.029 * armMod, skinMaterial);
     addSegment("wrist",      hand.clone().add(new THREE.Vector3(-0.03, -0.01, 0)), hand.clone().add(new THREE.Vector3(0.024, 0.014, 0)), 0.021, wristMaterial);
     addSegment("wrist-glow", hand.clone().add(new THREE.Vector3(-0.045, -0.014, 0)), hand.clone().add(new THREE.Vector3(0.035, 0.018, 0)), 0.025, wristMaterial);
     addSphere("wrist-module", hand.clone().add(new THREE.Vector3(0.028, 0.004, side === "home" ? -0.01 : 0.01)), 0.018, wristMaterial, new THREE.Vector3(1.2, 0.6, 1));
@@ -1987,9 +1960,8 @@ export class ShuttleClashGame {
     shadow.position.y = 0.012;
     group.add(shadow);
 
-    // Height-only group scale — build/shoulder are baked into geometry above
-    group.userData.baseScale = new THREE.Vector3(1, visual.height, 1);
-    group.scale.set(1, visual.height, 1);
+    group.userData.baseScale = appearance.scale.clone();
+    group.scale.copy(appearance.scale);
     group.rotation.y = facingOpponentRotation(side);
     this.applyActorAppearance({ side, fighter, attributes, group, velocity: new THREE.Vector3(), stamina: 100, input: new THREE.Vector2(), sprinting: false }, fighter, gear);
     return {
@@ -2035,18 +2007,14 @@ export class ShuttleClashGame {
       "hair-bun": appearance.hair,
       "hair-pony": appearance.hair,
       "hair-braids": appearance.hair,
-      "hair-short": appearance.hair,
-      "hair-undercut": appearance.hair,
       headband: appearance.headband
     };
     actor.group.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
-      if (child.name === "hair-bob")      child.visible = appearance.hairStyle === "bob";
-      if (child.name === "hair-bun")      child.visible = appearance.hairStyle === "bun";
-      if (child.name === "hair-pony")     child.visible = appearance.hairStyle === "pony";
-      if (child.name === "hair-braids")   child.visible = appearance.hairStyle === "braids";
-      if (child.name === "hair-short")    child.visible = appearance.hairStyle === "short";
-      if (child.name === "hair-undercut") child.visible = appearance.hairStyle === "undercut";
+      if (child.name === "hair-bob")    child.visible = appearance.hairStyle === "bob";
+      if (child.name === "hair-bun")    child.visible = appearance.hairStyle === "bun";
+      if (child.name === "hair-pony")   child.visible = appearance.hairStyle === "pony";
+      if (child.name === "hair-braids") child.visible = appearance.hairStyle === "braids";
       if (child.name === "headband") child.visible = Boolean(fighter.visual.headband);
       if (child.name === "sleeve") child.visible = Boolean(fighter.visual.sleeve) || appearance.jerseyLevel >= 1;
       if (child.name === "jersey-panel") child.visible = appearance.jerseyVariant !== 1 || appearance.jerseyLevel >= 1;
