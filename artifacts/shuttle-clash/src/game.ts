@@ -289,7 +289,6 @@ export class ShuttleClashGame {
   private readonly smashLineScratchB = new THREE.Vector3();
   private readonly smashLineDirection = new THREE.Vector3();
   private readonly smashLineLateral = new THREE.Vector3();
-  private readonly portraitTextureCache = new Map<string, THREE.Texture>();
 
   private frameId = 0;
   private ruleConfig: RuleConfig = RULE_CONFIGS[0];
@@ -367,13 +366,6 @@ export class ShuttleClashGame {
     this.arenaScoreTexture.anisotropy = 2;
     this.drawArenaScoreboard();
     this.applyRenderQuality(true);
-
-    const portraitLoader = new THREE.TextureLoader();
-    for (const fighter of FIGHTERS) {
-      const tex = portraitLoader.load(fighter.portrait);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      this.portraitTextureCache.set(fighter.id, tex);
-    }
 
     this.home = this.createActor("home", FIGHTERS[0], []);
     this.away = this.createActor("away", FIGHTERS[2], []);
@@ -562,27 +554,11 @@ export class ShuttleClashGame {
     this.hitCooldown = Math.max(0, this.hitCooldown - dt);
     this.pointMessageTimer = Math.max(0, this.pointMessageTimer - dt);
     this.updateActors(dt);
-    this.updateBillboards();
     this.updateShuttle(dt);
     this.updateFeedback(dt);
     this.updateCamera(dt);
     this.updateTrail();
     this.emitUpdate();
-  }
-
-  private updateBillboards(): void {
-    const cx = this.camera.position.x;
-    const cz = this.camera.position.z;
-    for (const actor of [this.home, this.away]) {
-      const gx = actor.group.position.x;
-      const gz = actor.group.position.z;
-      const targetY = Math.atan2(cx - gx, cz - gz);
-      actor.group.traverse((child) => {
-        if (child instanceof THREE.Mesh && child.name === "portrait-sprite") {
-          child.rotation.y = targetY - actor.group.rotation.y;
-        }
-      });
-    }
   }
 
   private updateActors(dt: number): void {
@@ -1621,50 +1597,184 @@ export class ShuttleClashGame {
     group.position.set(0, 0, side === "home" ? 4.15 : -4.15);
     const attributes = applyGear(fighter, gear);
     const appearance = actorAppearance(fighter, gear);
+    const jerseyMaterial = makeStandardMaterial(appearance.jersey, 0.52);
+    const jerseyAccentMaterial = makeStandardMaterial(appearance.jerseyAccent, 0.48);
+    const shortsMaterial = makeStandardMaterial(appearance.shorts, 0.66);
+    const skinMaterial = makeStandardMaterial(appearance.skin, 0.56);
+    const hairMaterial = makeStandardMaterial(appearance.hair, 0.72);
+    const shoeMaterial = makeStandardMaterial(appearance.shoes, 0.44);
+    const soleMaterial = makeStandardMaterial(0xf4f7ef, 0.42);
+    const sockMaterial = makeStandardMaterial(0xf4f7ef, 0.58);
+    const wristMaterial = makeStandardMaterial(appearance.wrist, 0.48);
     const racketMaterial = makeStandardMaterial(appearance.racket, 0.24, 0.35);
     const gripMaterial = makeStandardMaterial(appearance.grip, 0.64);
-    const wristMaterial = makeStandardMaterial(appearance.wrist, 0.48);
+    const headbandMaterial = makeStandardMaterial(appearance.headband, 0.42);
+    const sleeveMaterial = makeStandardMaterial(appearance.sleeve, 0.48);
     const glowMaterial = new THREE.MeshBasicMaterial({ color: appearance.racket, transparent: true, opacity: 0.34 });
+    const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x17110f });
+    const mouthMaterial = new THREE.MeshBasicMaterial({ color: 0x7f3b31 });
 
-    const portraitTex = this.portraitTextureCache.get(fighter.id);
-    const spriteMaterial = new THREE.MeshBasicMaterial({
-      map: portraitTex ?? null,
-      transparent: true,
-      alphaTest: 0.04,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    const spritePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.6), spriteMaterial);
-    spritePlane.name = "portrait-sprite";
-    spritePlane.position.y = 0.9;
-    group.add(spritePlane);
-
-    const hand = new THREE.Vector3(0.43, 0.96, side === "home" ? -0.26 : 0.26);
-
-    const addInlineSegment = (name: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, material: THREE.Material) => {
+    const addSegment = (name: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, material: THREE.Material, scale = new THREE.Vector3(1, 1, 1)) => {
       const length = from.distanceTo(to);
-      const seg = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(0.02, length - radius * 2), 8, 16), material);
-      seg.name = name;
-      orientBetween(seg, from, to);
-      group.add(seg);
-      return seg;
+      const segment = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(0.02, length - radius * 2), 8, 16), material);
+      segment.name = name;
+      orientBetween(segment, from, to);
+      segment.scale.multiply(scale);
+      segment.castShadow = true;
+      group.add(segment);
+      return segment;
     };
 
-    const wristA = hand.clone().add(new THREE.Vector3(-0.03, -0.01, 0));
-    const wristB = hand.clone().add(new THREE.Vector3(0.024, 0.014, 0));
-    addInlineSegment("wrist", wristA, wristB, 0.021, wristMaterial);
-    const wristGlowA = hand.clone().add(new THREE.Vector3(-0.045, -0.014, 0));
-    const wristGlowB = hand.clone().add(new THREE.Vector3(0.035, 0.018, 0));
-    addInlineSegment("wrist-glow", wristGlowA, wristGlowB, 0.025, wristMaterial);
+    const addSphere = (name: string, position: THREE.Vector3, radius: number, material: THREE.Material, scale = new THREE.Vector3(1, 1, 1)) => {
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(radius, 22, 16), material);
+      sphere.name = name;
+      sphere.position.copy(position);
+      sphere.scale.copy(scale);
+      sphere.castShadow = true;
+      group.add(sphere);
+      return sphere;
+    };
 
-    const wristMod = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), wristMaterial);
-    wristMod.name = "wrist-module";
-    wristMod.position.copy(hand).add(new THREE.Vector3(0.028, 0.004, side === "home" ? -0.01 : 0.01));
-    wristMod.scale.set(1.2, 0.6, 1);
-    group.add(wristMod);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.135, 0.62, 18), jerseyMaterial);
+    torso.name = "jersey";
+    torso.position.y = 1.08;
+    torso.scale.set(1.12, 1, 0.72);
+    torso.castShadow = true;
+    group.add(torso);
+
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.18, 22, 12), jerseyMaterial);
+    chest.name = "jersey";
+    chest.position.y = 1.34;
+    chest.scale.set(1.2, 0.42, 0.7);
+    chest.castShadow = true;
+    group.add(chest);
+
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.01, 8, 20), jerseyAccentMaterial);
+    collar.name = "jersey-accent";
+    collar.position.set(0, 1.38, 0.015);
+    collar.rotation.x = Math.PI / 2;
+    collar.scale.set(1.15, 0.72, 1);
+    group.add(collar);
+
+    for (const x of [-0.09, 0.09]) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.5, 0.012), jerseyAccentMaterial);
+      stripe.name = "jersey-accent";
+      stripe.position.set(x, 1.1, 0.125);
+      stripe.castShadow = true;
+      group.add(stripe);
+    }
+
+    const diagonalPanel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.58, 0.014), jerseyAccentMaterial);
+    diagonalPanel.name = "jersey-panel";
+    diagonalPanel.position.set(0.08, 1.08, 0.13);
+    diagonalPanel.rotation.z = -0.45;
+    diagonalPanel.castShadow = true;
+    group.add(diagonalPanel);
+
+    const sidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.54, 0.014), jerseyAccentMaterial);
+    sidePanel.name = "jersey-trim";
+    sidePanel.position.set(-0.16, 1.08, 0.105);
+    sidePanel.castShadow = true;
+    group.add(sidePanel);
+
+    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.04, 18), jerseyAccentMaterial);
+    badge.name = "jersey-badge";
+    badge.position.set(0.12, 1.28, 0.134);
+    badge.rotation.x = 0;
+    group.add(badge);
+
+    const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.16, 0.2, 18), shortsMaterial);
+    hips.name = "shorts";
+    hips.position.y = 0.78;
+    hips.scale.set(1.28, 1, 0.72);
+    hips.castShadow = true;
+    group.add(hips);
+
+    addSegment("skin", new THREE.Vector3(0, 1.36, 0), new THREE.Vector3(0, 1.45, 0), 0.058, skinMaterial);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.155, 28, 22), skinMaterial);
+    head.name = "skin";
+    head.position.y = 1.6;
+    head.scale.set(0.9, 1.12, 0.82);
+    head.castShadow = true;
+    group.add(head);
+
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 12), hairMaterial);
+    hair.name = "hair";
+    hair.position.set(0, 1.69, -0.002);
+    hair.scale.set(0.98, 0.48, 0.9);
+    hair.castShadow = true;
+    group.add(hair);
+
+    const headband = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.008, 8, 24), headbandMaterial);
+    headband.name = "headband";
+    headband.position.set(0, 1.625, 0.012);
+    headband.rotation.x = Math.PI / 2;
+    headband.scale.set(1, 0.74, 0.9);
+    group.add(headband);
+
+    addSphere("hair-bob", new THREE.Vector3(-0.105, 1.55, -0.01), 0.068, hairMaterial, new THREE.Vector3(0.58, 1.18, 0.78));
+    addSphere("hair-bob", new THREE.Vector3(0.105, 1.55, -0.01), 0.068, hairMaterial, new THREE.Vector3(0.58, 1.18, 0.78));
+    addSphere("hair-bun", new THREE.Vector3(0, 1.64, -0.13), 0.072, hairMaterial, new THREE.Vector3(1.1, 0.9, 1));
+    addSegment("hair-pony", new THREE.Vector3(0, 1.59, -0.11), new THREE.Vector3(0, 1.34, -0.21), 0.035, hairMaterial, new THREE.Vector3(0.72, 1, 0.72));
+    addSegment("hair-braids", new THREE.Vector3(-0.07, 1.57, -0.08), new THREE.Vector3(-0.11, 1.32, -0.15), 0.024, hairMaterial);
+    addSegment("hair-braids", new THREE.Vector3(0.07, 1.57, -0.08), new THREE.Vector3(0.11, 1.32, -0.15), 0.024, hairMaterial);
+
+    for (const x of [-0.135, 0.135]) addSphere("skin", new THREE.Vector3(x, 1.59, 0.005), 0.026, skinMaterial, new THREE.Vector3(0.55, 1, 0.42));
+    for (const x of [-0.055, 0.055]) {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), eyeMaterial);
+      eye.position.set(x, 1.61, 0.126);
+      group.add(eye);
+    }
+    addSphere("skin", new THREE.Vector3(0, 1.58, 0.143), 0.018, skinMaterial, new THREE.Vector3(0.65, 1, 1.1));
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.006, 0.006), mouthMaterial);
+    mouth.position.set(0, 1.545, 0.132);
+    group.add(mouth);
+
+    for (const x of [-0.11, 0.11]) {
+      addSegment("shorts", new THREE.Vector3(x, 0.76, 0), new THREE.Vector3(x * 1.06, 0.62, 0.01), 0.067, shortsMaterial, new THREE.Vector3(1.05, 1, 0.78));
+      addSegment("skin", new THREE.Vector3(x * 1.06, 0.62, 0.01), new THREE.Vector3(x * 1.08, 0.34, 0.035), 0.045, skinMaterial, new THREE.Vector3(0.88, 1, 0.82));
+      addSegment("socks", new THREE.Vector3(x * 1.08, 0.34, 0.035), new THREE.Vector3(x * 1.04, 0.16, 0.055), 0.039, sockMaterial, new THREE.Vector3(0.82, 1, 0.8));
+      const shoe = addSphere("shoes", new THREE.Vector3(x * 1.04, 0.065, 0.105), 0.1, shoeMaterial, new THREE.Vector3(0.86, 0.32, 1.42));
+      shoe.rotation.x = 0.08;
+      const shoeAccent = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.012, 0.18), shoeMaterial);
+      shoeAccent.name = "shoe-accent";
+      shoeAccent.position.set(x * 1.04, 0.096, 0.14);
+      shoeAccent.castShadow = true;
+      group.add(shoeAccent);
+      const shoeFin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 0.2), shoeMaterial);
+      shoeFin.name = "shoe-fin";
+      shoeFin.position.set(x * 1.12, 0.12, 0.075);
+      shoeFin.rotation.z = x > 0 ? -0.32 : 0.32;
+      shoeFin.castShadow = true;
+      group.add(shoeFin);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.018, 0.26), soleMaterial);
+      sole.name = "sole";
+      sole.position.set(x * 1.04, 0.026, 0.105);
+      sole.castShadow = true;
+      group.add(sole);
+    }
+
+    for (const x of [-0.24, 0.24]) addSphere("jersey", new THREE.Vector3(x, 1.3, 0), 0.07, jerseyMaterial, new THREE.Vector3(1, 0.72, 0.82));
+
+    addSegment("jersey", new THREE.Vector3(-0.22, 1.28, 0), new THREE.Vector3(-0.32, 1.06, 0.06), 0.038, jerseyMaterial);
+    addSegment("sleeve", new THREE.Vector3(-0.3, 1.13, 0.04), new THREE.Vector3(-0.335, 1.03, 0.075), 0.041, sleeveMaterial);
+    addSegment("skin", new THREE.Vector3(-0.32, 1.06, 0.06), new THREE.Vector3(-0.27, 0.88, 0.16), 0.032, skinMaterial);
+    addSphere("skin", new THREE.Vector3(-0.27, 0.86, 0.17), 0.035, skinMaterial, new THREE.Vector3(0.9, 0.8, 1));
+
+    addSegment("jersey", new THREE.Vector3(0.22, 1.28, 0), new THREE.Vector3(0.35, 1.12, side === "home" ? -0.1 : 0.1), 0.038, jerseyMaterial);
+    addSegment("sleeve", new THREE.Vector3(0.3, 1.18, side === "home" ? -0.06 : 0.06), new THREE.Vector3(0.36, 1.1, side === "home" ? -0.12 : 0.12), 0.041, sleeveMaterial);
+    const elbow = new THREE.Vector3(0.38, 1.04, side === "home" ? -0.16 : 0.16);
+    const hand = new THREE.Vector3(0.43, 0.96, side === "home" ? -0.26 : 0.26);
+    addSegment("skin", new THREE.Vector3(0.35, 1.12, side === "home" ? -0.1 : 0.1), elbow, 0.031, skinMaterial);
+    addSegment("skin", elbow, hand, 0.029, skinMaterial);
+    addSegment("wrist", hand.clone().add(new THREE.Vector3(-0.03, -0.01, 0)), hand.clone().add(new THREE.Vector3(0.024, 0.014, 0)), 0.021, wristMaterial);
+    addSegment("wrist-glow", hand.clone().add(new THREE.Vector3(-0.045, -0.014, 0)), hand.clone().add(new THREE.Vector3(0.035, 0.018, 0)), 0.025, wristMaterial);
+    addSphere("wrist-module", hand.clone().add(new THREE.Vector3(0.028, 0.004, side === "home" ? -0.01 : 0.01)), 0.018, wristMaterial, new THREE.Vector3(1.2, 0.6, 1));
+    addSphere("skin", hand, 0.034, skinMaterial, new THREE.Vector3(0.86, 0.78, 1));
 
     const racketHead = new THREE.Vector3(0.55, 1.22, side === "home" ? -0.38 : 0.38);
-    addInlineSegment("racket-handle", hand, racketHead, 0.012, gripMaterial);
+    addSegment("racket-handle", hand, racketHead, 0.012, gripMaterial);
     const face = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.014, 8, 24), racketMaterial);
     face.name = "racket";
     face.position.copy(racketHead);
@@ -1734,13 +1844,6 @@ export class ShuttleClashGame {
     const appearance = actorAppearance(fighter, gear, overrideColor);
     actor.group.userData.baseScale = appearance.scale.clone();
     actor.group.scale.copy(appearance.scale);
-    const portraitTex = this.portraitTextureCache.get(fighter.id);
-    actor.group.traverse((child) => {
-      if (child instanceof THREE.Mesh && child.name === "portrait-sprite") {
-        const mat = child.material as THREE.MeshBasicMaterial;
-        if (portraitTex) { mat.map = portraitTex; mat.needsUpdate = true; }
-      }
-    });
     const colors: Record<string, number> = {
       jersey: appearance.jersey,
       "jersey-accent": appearance.jerseyAccent,
