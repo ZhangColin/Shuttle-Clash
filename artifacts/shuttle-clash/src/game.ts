@@ -1637,38 +1637,29 @@ export class ShuttleClashGame {
       return sphere;
     };
 
-    // ── PER-CHARACTER PROPORTION FACTORS ─────────────────────────────────────
-    // group.scale = (1, H, 1) — only height is applied at group level.
-    // Shoulder (S) and build (B) are baked directly into each mesh's geometry,
-    // giving independent control over width, depth, and thickness per body part.
-    const S   = visual.shoulder;  // lateral width (0.88–1.20)
-    const B   = visual.build;     // bulk / thickness (0.88–1.16)
+    // S and B are baked into mesh geometry; group scale applies height only
+    const S   = visual.shoulder;
+    const B   = visual.build;
     const fem = visual.gender === "女";
+    const chestMod = fem ? 0.84 : 1.0;
+    const hipMod   = fem ? 1.10 : 1.0;
+    const armMod   = fem ? 0.88 : 1.0;
 
-    // Gender shape modifiers (local mesh scale; S and B are already explicit)
-    const chestMod = fem ? 0.84 : 1.0;   // narrower chest for female
-    const hipMod   = fem ? 1.10 : 1.0;   // slightly wider hips for female
-    const armMod   = fem ? 0.88 : 1.0;   // slimmer arms for female
-
-    // Per-fighter silhouette / posture adjustments
-    // legMul: widens or narrows the stance (applied to leg x positions via S)
-    // tZ:     forward-lean shift on torso/chest (local Z; group rotation makes this
-    //         consistent for home and away since the model faces the opponent)
+    // per-fighter stance width (legMul) and forward lean (tZ)
     const posture: Partial<Record<string, { legMul?: number; tZ?: number }>> = {
-      wall:      { legMul: 1.22 },               // planted wide defensive stance
-      storm:     { legMul: 1.10, tZ: 0.022 },    // aggressive forward lean
-      anchor:    { legMul: 1.14 },               // solid, stable width
-      fox:       { legMul: 0.86 },               // narrow, lithe light stance
-      blade:     { legMul: 0.92, tZ: 0.032 },    // compact forward attack lean
-      spark:     { legMul: 0.96, tZ: 0.016 },    // energetic slight lean
-      tactician: { legMul: 0.88 },               // refined close upright stance
-      zen:       { legMul: 0.97 },               // calm slightly narrow
+      wall:      { legMul: 1.22 },
+      storm:     { legMul: 1.10, tZ: 0.022 },
+      anchor:    { legMul: 1.14 },
+      fox:       { legMul: 0.86 },
+      blade:     { legMul: 0.92, tZ: 0.032 },
+      spark:     { legMul: 0.96, tZ: 0.016 },
+      tactician: { legMul: 0.88 },
+      zen:       { legMul: 0.97 },
     };
     const p = posture[fighter.id] ?? {};
     const legMul = p.legMul ?? 1.0;
     const tZ     = p.tZ     ?? 0.0;
 
-    // ── TORSO ─────────────────────────────────────────────────────────────────
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * B, 0.135 * B, 0.62, 18), jerseyMaterial);
     torso.name = "jersey";
     torso.position.set(0, 1.08, tZ);
@@ -1716,7 +1707,6 @@ export class ShuttleClashGame {
     badge.position.set(0.12 * S, 1.28, 0.134 * B + tZ * 0.6);
     group.add(badge);
 
-    // ── HIPS / SHORTS ─────────────────────────────────────────────────────────
     const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.17 * B * hipMod, 0.155 * B * hipMod, 0.2, 18), shortsMaterial);
     hips.name = "shorts";
     hips.position.y = 0.78;
@@ -1724,11 +1714,8 @@ export class ShuttleClashGame {
     hips.castShadow = true;
     group.add(hips);
 
-    // ── NECK ──────────────────────────────────────────────────────────────────
     addSegment("skin", new THREE.Vector3(0, 1.36, tZ * 0.5), new THREE.Vector3(0, 1.45, tZ * 0.3), B * (fem ? 0.050 : 0.058), skinMaterial);
 
-    // ── HEAD ──────────────────────────────────────────────────────────────────
-    // Female: softer oval; male: squarer; heavy males get extra jaw mass
     const headSX = fem ? 0.86 * S : Math.min(0.98, 0.9 * S);
     const headSY = fem ? 1.16 : 1.12;
     const headSZ = fem ? 0.84 * B : Math.min(0.92, 0.82 * B);
@@ -1748,7 +1735,6 @@ export class ShuttleClashGame {
       group.add(jaw);
     }
 
-    // ── EARS ──────────────────────────────────────────────────────────────────
     for (const sx of [-1, 1]) {
       const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), skinMaterial);
       ear.name = "skin";
@@ -1758,7 +1744,6 @@ export class ShuttleClashGame {
       group.add(ear);
     }
 
-    // ── BASE HAIR CAP ─────────────────────────────────────────────────────────
     const hairCapY = visual.hairStyle === "undercut" ? 0.42 : 0.50;
     const hair = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 12), hairMaterial);
     hair.name = "hair";
@@ -1767,7 +1752,6 @@ export class ShuttleClashGame {
     hair.castShadow = true;
     group.add(hair);
 
-    // ── HEADBAND ──────────────────────────────────────────────────────────────
     const headband = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.008, 8, 24), headbandMaterial);
     headband.name = "headband";
     headband.position.set(0, 1.625, 0.012 + tZ * 0.2);
@@ -1775,9 +1759,6 @@ export class ShuttleClashGame {
     headband.scale.set(headSX * 1.02, 0.74, headSZ * 1.10);
     group.add(headband);
 
-    // ── HAIR STYLES (all use name "hair"; conditional on visual.hairStyle) ────
-
-    // SHORT: front fringe + side texture bumps
     if (visual.hairStyle === "short") {
       const fringe = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 10), hairMaterial);
       fringe.name = "hair";
@@ -1794,7 +1775,6 @@ export class ShuttleClashGame {
       }
     }
 
-    // UNDERCUT: raised top block + shaved-side strips
     if (visual.hairStyle === "undercut") {
       const top = new THREE.Mesh(new THREE.SphereGeometry(0.155, 22, 12), hairMaterial);
       top.name = "hair";
@@ -1811,7 +1791,6 @@ export class ShuttleClashGame {
       }
     }
 
-    // BOB: chin-framing shells + back mass + flat-bottom cap
     {
       const bobSide = new THREE.Vector3(0.52 * S, 1.28, 0.74 * B);
       addSphere("hair-bob", new THREE.Vector3(-0.118 * S, 1.518, -0.012), 0.074, hairMaterial, bobSide);
@@ -1824,7 +1803,6 @@ export class ShuttleClashGame {
       group.add(bobCap);
     }
 
-    // BUN: round sphere + wrap ring
     {
       addSphere("hair-bun", new THREE.Vector3(0, 1.658, -0.152), 0.086 * B, hairMaterial, new THREE.Vector3(1.02, 0.94, 0.94));
       const bunRing = new THREE.Mesh(new THREE.TorusGeometry(0.056 * B, 0.009, 8, 18), hairMaterial);
@@ -1834,7 +1812,6 @@ export class ShuttleClashGame {
       group.add(bunRing);
     }
 
-    // PONY: hair-tie ring + two-segment flowing tail
     {
       const ponyTie = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.007, 8, 16), hairMaterial);
       ponyTie.name = "hair-pony";
@@ -1845,7 +1822,6 @@ export class ShuttleClashGame {
       addSegment("hair-pony", new THREE.Vector3(0, 1.518, -0.248), new THREE.Vector3(0.012, 1.298, -0.284), 0.028, hairMaterial, new THREE.Vector3(0.68, 1, 0.68));
     }
 
-    // BRAIDS: three tapered capsule segments per side
     for (const sx of [-1, 1]) {
       const bx = sx * 0.072 * S;
       addSegment("hair-braids", new THREE.Vector3(bx, 1.572, -0.068), new THREE.Vector3(bx * 1.18, 1.442, -0.122), 0.026, hairMaterial);
@@ -1853,7 +1829,6 @@ export class ShuttleClashGame {
       addSegment("hair-braids", new THREE.Vector3(bx * 1.28, 1.298, -0.162), new THREE.Vector3(bx * 1.32, 1.198, -0.182), 0.016, hairMaterial);
     }
 
-    // ── FACE DETAILS ──────────────────────────────────────────────────────────
     for (const sx of [-1, 1]) {
       addSphere("skin", new THREE.Vector3(sx * 0.134 * headSX, 1.592, 0.006 + tZ * 0.2), 0.026, skinMaterial, new THREE.Vector3(fem ? 0.50 : 0.55, 0.88, fem ? 0.38 : 0.42));
     }
@@ -1862,7 +1837,6 @@ export class ShuttleClashGame {
       eye.position.set(sx * 0.055, 1.612, 0.126 + tZ * 0.15);
       group.add(eye);
     }
-    // Eyebrows — skin-colored raised ridges (name "skin" per color contract)
     for (const sx of [-1, 1]) {
       const brow = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.005, 0.006), skinMaterial);
       brow.name = "skin";
@@ -1875,9 +1849,6 @@ export class ShuttleClashGame {
     mouth.position.set(0, 1.545, 0.132 + tZ * 0.15);
     group.add(mouth);
 
-    // ── LEGS ──────────────────────────────────────────────────────────────────
-    // legMul controls stance width; S drives shoulder-to-hip proportion;
-    // B drives capsule radius (thicker legs for heavier builds)
     const legX = 0.11 * S * legMul;
     for (const lx of [-1, 1]) {
       const x = lx * legX;
@@ -1904,20 +1875,16 @@ export class ShuttleClashGame {
       group.add(sole);
     }
 
-    // ── ARMS ──────────────────────────────────────────────────────────────────
-    // Shoulder spread scales with S; arm radius with B; armMod for female slimness
     const shX = 0.24 * S;
     for (const sx of [-1, 1]) {
       addSphere("jersey", new THREE.Vector3(sx * shX, 1.3, tZ * 0.4), 0.07 * B * armMod, jerseyMaterial, new THREE.Vector3(1, 0.72, 0.82));
     }
 
-    // Left arm (non-racket)
     addSegment("jersey", new THREE.Vector3(-0.22 * S, 1.28, tZ * 0.4), new THREE.Vector3(-0.32 * S, 1.06, 0.06), 0.038 * B * armMod, jerseyMaterial);
     addSegment("sleeve", new THREE.Vector3(-0.3 * S, 1.13, 0.04), new THREE.Vector3(-0.335 * S, 1.03, 0.075), 0.041 * B * armMod, sleeveMaterial);
     addSegment("skin",   new THREE.Vector3(-0.32 * S, 1.06, 0.06), new THREE.Vector3(-0.27, 0.88, 0.16), 0.032 * B * armMod, skinMaterial);
     addSphere("skin", new THREE.Vector3(-0.27, 0.86, 0.17), 0.035 * B * armMod, skinMaterial, new THREE.Vector3(0.9, 0.8, 1));
 
-    // Right arm (racket arm) — elbow/hand positions fixed for gameplay consistency
     const rArmZ = side === "home" ? -0.1 : 0.1;
     addSegment("jersey", new THREE.Vector3(0.22 * S, 1.28, tZ * 0.4), new THREE.Vector3(0.35, 1.12, rArmZ), 0.038 * B * armMod, jerseyMaterial);
     addSegment("sleeve", new THREE.Vector3(0.3, 1.18, side === "home" ? -0.06 : 0.06), new THREE.Vector3(0.36, 1.1, side === "home" ? -0.12 : 0.12), 0.041 * B * armMod, sleeveMaterial);
@@ -1930,7 +1897,6 @@ export class ShuttleClashGame {
     addSphere("wrist-module", hand.clone().add(new THREE.Vector3(0.028, 0.004, side === "home" ? -0.01 : 0.01)), 0.018, wristMaterial, new THREE.Vector3(1.2, 0.6, 1));
     addSphere("skin", hand, 0.034, skinMaterial, new THREE.Vector3(0.86, 0.78, 1));
 
-    // ── RACKET (positions unchanged for gameplay consistency) ─────────────────
     const racketHead = new THREE.Vector3(0.55, 1.22, side === "home" ? -0.38 : 0.38);
     addSegment("racket-handle", hand, racketHead, 0.012, gripMaterial);
     const face = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.014, 8, 24), racketMaterial);
@@ -1973,7 +1939,6 @@ export class ShuttleClashGame {
       group.add(wing);
     }
 
-    // ── GROUND SHADOW ─────────────────────────────────────────────────────────
     const shadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.5, 28),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })
