@@ -1,27 +1,13 @@
-import { createClient, type AuthChangeEvent, type Session, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { normalizeProfile, type Profile } from "./profile";
 import type { GameMode, MatchEndPayload } from "./game";
 import type { RuleConfig } from "./core/rules";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? "";
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
-
-export const isCloudConfigured = Boolean(supabaseUrl && supabaseAnonKey && !supabaseUrl.includes("your-project"));
-
-export const supabase: SupabaseClient | null = isCloudConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true
-      }
-    })
-  : null;
-
-export interface AuthResult {
-  user: User | null;
-  session: Session | null;
-  needsEmailConfirmation: boolean;
+export interface CloudUser {
+  id: string;
+  email: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  profileImageUrl: string | null;
 }
 
 export interface MatchRecordPayload {
@@ -33,102 +19,61 @@ export interface MatchRecordPayload {
   rewards: string[];
 }
 
-function requireClient(): SupabaseClient {
-  if (!supabase) throw new Error("Supabase 尚未配置，请先提供 VITE_SUPABASE_URL 和 VITE_SUPABASE_ANON_KEY。");
-  return supabase;
+const API_BASE = "/api";
+
+export function login(): void {
+  window.location.href = `${API_BASE}/login?returnTo=/`;
 }
 
-export async function getSession(): Promise<Session | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase.auth.getSession();
-  if (error) throw error;
-  return data.session;
+export function logout(): void {
+  window.location.href = `${API_BASE}/logout?returnTo=/`;
 }
 
-export function onAuthStateChange(callback: (event: AuthChangeEvent, session: Session | null) => void): () => void {
-  if (!supabase) return () => undefined;
-  const { data } = supabase.auth.onAuthStateChange(callback);
-  return () => data.subscription.unsubscribe();
+export async function getCurrentUser(): Promise<CloudUser | null> {
+  try {
+    const res = await fetch(`${API_BASE}/auth/user`, { credentials: "include" });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user: CloudUser | null };
+    return data.user ?? null;
+  } catch {
+    return null;
+  }
 }
 
-export async function signUpWithEmail(email: string, password: string, nickname: string): Promise<AuthResult> {
-  const client = requireClient();
-  const { data, error } = await client.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        nickname
-      }
-    }
+export async function loadCloudProfile(seedProfile: Profile): Promise<Profile> {
+  const res = await fetch(`${API_BASE}/profile`, { credentials: "include" });
+  if (res.status === 404) {
+    await saveCloudProfile(normalizeProfile(seedProfile));
+    return normalizeProfile(seedProfile);
+  }
+  if (!res.ok) throw new Error(`云端存档读取失败 (${res.status})`);
+  const data = (await res.json()) as { profile: unknown };
+  return normalizeProfile(data.profile as Partial<Profile>);
+}
+
+export async function saveCloudProfile(profile: Profile): Promise<void> {
+  const res = await fetch(`${API_BASE}/profile`, {
+    method: "PUT",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile: normalizeProfile(profile) })
   });
-  if (error) throw error;
-  return {
-    user: data.user,
-    session: data.session,
-    needsEmailConfirmation: Boolean(data.user && !data.session)
-  };
+  if (!res.ok) throw new Error(`云端存档保存失败 (${res.status})`);
 }
 
-export async function signInWithEmail(email: string, password: string): Promise<AuthResult> {
-  const client = requireClient();
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error) throw error;
-  return {
-    user: data.user,
-    session: data.session,
-    needsEmailConfirmation: false
-  };
-}
-
-export async function signOut(): Promise<void> {
-  const client = requireClient();
-  const { error } = await client.auth.signOut();
-  if (error) throw error;
-}
-
-export async function loadCloudProfile(user: User, seedProfile: Profile): Promise<Profile> {
-  const client = requireClient();
-  const { data, error } = await client
-    .from("player_profiles")
-    .select("profile")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (error) throw error;
-  if (data?.profile) return normalizeProfile(data.profile as Partial<Profile>);
-
-  const profile = normalizeProfile(seedProfile);
-  await saveCloudProfile(user, profile);
-  return profile;
-}
-
-export async function saveCloudProfile(user: User, profile: Profile): Promise<void> {
-  const client = requireClient();
-  const nickname = typeof user.user_metadata?.nickname === "string" ? user.user_metadata.nickname : null;
-  const { error } = await client.from("player_profiles").upsert(
-    {
-      id: user.id,
-      email: user.email ?? null,
-      nickname,
-      profile: normalizeProfile(profile),
-      updated_at: new Date().toISOString()
-    },
-    { onConflict: "id" }
-  );
-  if (error) throw error;
-}
-
-export async function saveMatchRecord(user: User, record: MatchRecordPayload): Promise<void> {
-  const client = requireClient();
-  const { error } = await client.from("match_records").insert({
-    user_id: user.id,
-    mode: record.mode,
-    rule_id: record.ruleId,
-    winner: record.winner,
-    score: record.score,
-    stats: record.stats,
-    rewards: record.rewards,
-    created_at: new Date().toISOString()
+export async function saveMatchRecord(record: MatchRecordPayload): Promise<void> {
+  const res = await fetch(`${API_BASE}/matches`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mode: record.mode,
+      ruleId: record.ruleId,
+      winner: record.winner,
+      score: record.score,
+      stats: record.stats,
+      rewards: record.rewards
+    })
   });
-  if (error) throw error;
+  if (!res.ok) throw new Error(`对局记录保存失败 (${res.status})`);
 }

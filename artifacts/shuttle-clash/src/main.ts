@@ -17,17 +17,14 @@ import { RULE_CONFIGS, type RuleConfig } from "./core/rules";
 import { ShuttleClashGame, type GameMode, type GameSnapshot, type MatchEndPayload, type SoundCue, type VisualQuality } from "./game";
 import { addMetric, getSelectedGear, loadProfile, saveProfile, type Profile } from "./profile";
 import {
-  getSession,
-  isCloudConfigured,
+  type CloudUser,
+  getCurrentUser,
   loadCloudProfile,
-  onAuthStateChange,
+  login,
+  logout,
   saveCloudProfile,
-  saveMatchRecord,
-  signInWithEmail,
-  signOut,
-  signUpWithEmail
+  saveMatchRecord
 } from "./cloud";
-import type { User } from "@supabase/supabase-js";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game-canvas");
 if (!canvas) throw new Error("Canvas not found");
@@ -64,14 +61,7 @@ const elements = {
   tutorialCopy: byId("tutorial-copy"),
   tutorialProgress: byId("tutorial-progress"),
   authScreen: byId("auth-screen"),
-  authForm: byId<HTMLFormElement>("auth-form"),
-  authLoginTab: byId<HTMLButtonElement>("auth-login-tab"),
-  authRegisterTab: byId<HTMLButtonElement>("auth-register-tab"),
-  authEmail: byId<HTMLInputElement>("auth-email"),
-  authPassword: byId<HTMLInputElement>("auth-password"),
-  authNickname: byId<HTMLInputElement>("auth-nickname"),
-  authNicknameRow: byId("auth-nickname-row"),
-  authSubmit: byId<HTMLButtonElement>("auth-submit"),
+  authLogin: byId<HTMLButtonElement>("auth-login"),
   authOffline: byId<HTMLButtonElement>("auth-offline"),
   authStatus: byId("auth-status")
 };
@@ -101,9 +91,8 @@ let lastHudHomeScore: number | undefined;
 let lastHudAwayScore: number | undefined;
 const pressed = new Set<string>();
 let chargingShot: { button: HTMLButtonElement; type: ShotType; startedAt: number; raf: number } | null = null;
-let authMode: "login" | "register" = "login";
-let currentUser: User | null = null;
-let cloudSyncText = isCloudConfigured ? "等待登录" : "未配置 Supabase";
+let currentUser: CloudUser | null = null;
+let cloudSyncText = "等待登录";
 let cloudSaveTimer = 0;
 let cloudSaveVersion = 0;
 let audioContext: AudioContext | undefined;
@@ -242,93 +231,34 @@ function bindUi(): void {
 }
 
 function bindAuthUi(): void {
-  elements.authLoginTab.addEventListener("click", () => setAuthMode("login"));
-  elements.authRegisterTab.addEventListener("click", () => setAuthMode("register"));
+  elements.authLogin.addEventListener("click", () => { login(); });
   elements.authOffline.addEventListener("click", () => {
     currentUser = null;
     hideAuthScreen();
-    showToast("当前为本机试玩，配置 Supabase 后可同步云端。");
+    showToast("当前为本机试玩，游戏进度仅保存在本设备。");
   });
-  elements.authForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void submitAuthForm();
-  });
-}
-
-function setAuthMode(mode: "login" | "register"): void {
-  authMode = mode;
-  elements.authLoginTab.classList.toggle("active", mode === "login");
-  elements.authRegisterTab.classList.toggle("active", mode === "register");
-  elements.authNicknameRow.classList.toggle("hidden", mode !== "register");
-  elements.authPassword.autocomplete = mode === "login" ? "current-password" : "new-password";
-  elements.authSubmit.textContent = mode === "login" ? "登录并进入游戏" : "注册并进入游戏";
-  elements.authStatus.textContent = isCloudConfigured ? "请输入账号信息。" : "请先配置 Supabase URL 和 anon key。";
 }
 
 async function initializeAuth(): Promise<void> {
-  setAuthMode("login");
-  if (!isCloudConfigured) {
-    elements.authOffline.classList.remove("hidden");
-    elements.authStatus.textContent = "尚未配置 Supabase，正式云端账号登录不可用。";
-    return;
-  }
-
+  elements.authStatus.textContent = "正在检查登录状态...";
   try {
-    const session = await getSession();
-    if (session?.user) {
-      await enterWithUser(session.user, "云端存档已载入。");
+    const user = await getCurrentUser();
+    if (user) {
+      await enterWithUser(user, "云端存档已载入。");
     } else {
-      elements.authStatus.textContent = "请登录或注册账号。";
+      elements.authStatus.textContent = "登录后，游戏进度将同步到云端。";
     }
-  } catch (error) {
-    elements.authStatus.textContent = friendlyError(error);
-  }
-
-  onAuthStateChange((_event, session) => {
-    if (!session?.user && currentUser) {
-      currentUser = null;
-      cloudSyncText = "已退出登录";
-      showAuthScreen("已退出登录，请重新登录。");
-    }
-  });
-}
-
-async function submitAuthForm(): Promise<void> {
-  if (!isCloudConfigured) {
-    elements.authStatus.textContent = "请先提供 Supabase 项目链接和 anon key。";
-    return;
-  }
-  const email = elements.authEmail.value.trim();
-  const password = elements.authPassword.value;
-  const nickname = elements.authNickname.value.trim() || "羽球新星";
-  if (!email || !password) {
-    elements.authStatus.textContent = "请填写邮箱和密码。";
-    return;
-  }
-
-  setAuthBusy(true);
-  try {
-    const result =
-      authMode === "login" ? await signInWithEmail(email, password) : await signUpWithEmail(email, password, nickname);
-    if (result.needsEmailConfirmation) {
-      elements.authStatus.textContent = "注册成功，请先在邮箱里确认账号，再回到这里登录。";
-      setAuthMode("login");
-      return;
-    }
-    if (result.user) await enterWithUser(result.user, authMode === "login" ? "登录成功，云端存档已载入。" : "注册成功，云端存档已创建。");
-  } catch (error) {
-    elements.authStatus.textContent = friendlyError(error);
-  } finally {
-    setAuthBusy(false);
+  } catch {
+    elements.authStatus.textContent = "检查登录状态失败，可继续本机试玩。";
   }
 }
 
-async function enterWithUser(user: User, message: string): Promise<void> {
+async function enterWithUser(user: CloudUser, message: string): Promise<void> {
   currentUser = user;
   cloudSyncText = "正在同步云端存档";
   elements.authStatus.textContent = "正在载入云端存档...";
   const seedProfile = loadProfile(user.id);
-  profile = await loadCloudProfile(user, seedProfile);
+  profile = await loadCloudProfile(seedProfile);
   saveProfile(profile, user.id);
   cloudSyncText = "云端已同步";
   applySettingsFromProfile();
@@ -336,13 +266,6 @@ async function enterWithUser(user: User, message: string): Promise<void> {
   updateHud(game.snapshot());
   hideAuthScreen();
   showToast(message);
-}
-
-function setAuthBusy(busy: boolean): void {
-  elements.authSubmit.disabled = busy;
-  elements.authLoginTab.disabled = busy;
-  elements.authRegisterTab.disabled = busy;
-  elements.authStatus.textContent = busy ? "正在连接云端..." : elements.authStatus.textContent;
 }
 
 function hideAuthScreen(): void {
@@ -358,8 +281,8 @@ function showAuthScreen(message: string): void {
 
 function persistProfile(reason = "profile"): void {
   saveProfile(profile, currentUser?.id);
-  if (!currentUser || !isCloudConfigured) {
-    cloudSyncText = currentUser ? "云端未配置" : "本地已保存";
+  if (!currentUser) {
+    cloudSyncText = "本地已保存";
     return;
   }
 
@@ -373,10 +296,9 @@ function persistProfile(reason = "profile"): void {
 
 async function flushCloudProfile(version: number, reason: string): Promise<void> {
   if (!currentUser || version !== cloudSaveVersion) return;
-  const user = currentUser;
   const snapshot = JSON.parse(JSON.stringify(profile)) as Profile;
   try {
-    await saveCloudProfile(user, snapshot);
+    await saveCloudProfile(snapshot);
     cloudSyncText = "云端已同步";
     if (activePanel === "account") renderAccount();
   } catch (error) {
@@ -1100,15 +1022,18 @@ function renderAccount(): void {
   bindMoneyCodeUnlock(accountCurrency);
   elements.drawerBody.append(accountCurrency);
 
-  const userLabel = currentUser?.email ?? "本机试玩";
+  const userLabel = currentUser
+    ? (currentUser.firstName
+        ? `${currentUser.firstName}${currentUser.lastName ? " " + currentUser.lastName : ""}`
+        : currentUser.email ?? "已登录")
+    : "本机试玩";
   const statusCard = infoCard("云端账号", userLabel, cloudSyncText);
   const syncButton = statusCard.querySelector<HTMLButtonElement>("button");
   if (syncButton) {
     syncButton.textContent = currentUser ? "立即同步" : "登录";
     syncButton.addEventListener("click", () => {
       if (!currentUser) {
-        closeDrawer();
-        showAuthScreen(isCloudConfigured ? "请登录账号后同步云端存档。" : "请先配置 Supabase 后再登录。");
+        login();
         return;
       }
       persistProfile("manual sync");
@@ -1132,22 +1057,17 @@ function renderAccount(): void {
     logoutButton.textContent = "退出";
     logoutButton.disabled = !currentUser;
     logoutButton.addEventListener("click", () => {
-      void signOutFromGame();
+      signOutFromGame();
     });
   }
   elements.drawerBody.append(logoutCard);
 }
 
-async function signOutFromGame(): Promise<void> {
-  try {
-    if (isCloudConfigured && currentUser) await signOut();
-  } catch (error) {
-    showToast(friendlyError(error));
-  }
+function signOutFromGame(): void {
   currentUser = null;
   cloudSyncText = "已退出登录";
   closeDrawer();
-  showAuthScreen("已退出登录，请重新登录。");
+  logout();
 }
 
 function toggleCard(title: string, copy: string, checked: boolean, onChange: (enabled: boolean) => void): HTMLElement {
@@ -1341,8 +1261,8 @@ function handleMatchEnd(payload: MatchEndPayload): void {
 
   profile.coachTips = coachTipsFromMatch(payload);
   persistProfile("match end");
-  if (currentUser && isCloudConfigured) {
-    void saveMatchRecord(currentUser, {
+  if (currentUser) {
+    void saveMatchRecord({
       mode: currentMode,
       ruleId: currentRule,
       winner: payload.winner,

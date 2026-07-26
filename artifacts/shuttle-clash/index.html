@@ -16,31 +16,13 @@
         <div class="auth-panel">
           <p class="auth-kicker">SHUTTLE CLASH</p>
           <h1>羽刃对决</h1>
-          <p class="auth-copy">登录账号后进入比赛，金币、装备、购买记录、生涯进度和对局数据都会同步到云端。</p>
+          <p class="auth-copy">登录后，金币、装备、生涯进度和对局数据将同步到云端。</p>
 
-          <form id="auth-form" class="auth-form">
-            <div class="auth-tabs" role="tablist" aria-label="账号入口">
-              <button id="auth-login-tab" class="active" type="button">登录</button>
-              <button id="auth-register-tab" type="button">注册</button>
-            </div>
-
-            <label>
-              <span>邮箱</span>
-              <input id="auth-email" type="email" name="email" autocomplete="email" required />
-            </label>
-            <label>
-              <span>密码</span>
-              <input id="auth-password" type="password" name="password" autocomplete="current-password" minlength="6" required />
-            </label>
-            <label id="auth-nickname-row" class="hidden">
-              <span>昵称</span>
-              <input id="auth-nickname" type="text" name="nickname" maxlength="18" autocomplete="nickname" />
-            </label>
-
-            <button id="auth-submit" class="auth-submit" type="submit">登录并进入游戏</button>
-            <button id="auth-offline" class="auth-offline hidden" type="button">本机试玩</button>
-            <p id="auth-status" class="auth-status">正在检查云端账号状态...</p>
-          </form>
+          <div class="auth-actions">
+            <button id="auth-login" class="auth-submit" type="button">登录</button>
+            <button id="auth-offline" class="auth-offline" type="button">本机试玩</button>
+            <p id="auth-status" class="auth-status">正在检查登录状态...</p>
+          </div>
         </div>
       </section>
 
